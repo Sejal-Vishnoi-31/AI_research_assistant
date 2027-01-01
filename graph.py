@@ -1,5 +1,3 @@
-"""LangGraph workflow for agent and tool orchestration."""
-
 import re
 from typing import Annotated, TypedDict
 
@@ -15,14 +13,10 @@ from tools import ALL_TOOLS
 
 
 class AgentState(TypedDict):
-    """Shared graph state containing the complete conversation."""
-
     messages: Annotated[list[BaseMessage], add_messages]
 
 
 class AgentGraph:
-    """Compiled LangGraph workflow with tool routing and in-memory conversation checkpoints."""
-
     def __init__(self, api_key: str | None = None):
         key = api_key or settings.google_api_key
         self.model = create_agent_model(key) if key else None
@@ -47,11 +41,14 @@ class AgentGraph:
             expression_match = re.search(r"(?:calculate|what is|compute|evaluate|solve)\s+(.+?)[?!.]?\s*$", lower)
             if expression_match:
                 expression = expression_match.group(1)
-                expression = (expression.replace(" plus ", " + ")
-                                      .replace(" minus ", " - ")
-                                      .replace(" multiplied by ", " * ")
-                                      .replace(" times ", " * ")
-                                      .replace(" divided by ", " / "))
+                expression = (
+                    expression
+                    .replace(" plus ", " + ")
+                    .replace(" minus ", " - ")
+                    .replace(" multiplied by ", " * ")
+                    .replace(" times ", " * ")
+                    .replace(" divided by ", " / ")
+                )
                 expression = re.sub(r"[^0-9+\-*\/()%\.\s]", "", expression).strip()
                 if expression:
                     return "calculator", {"expression": expression}

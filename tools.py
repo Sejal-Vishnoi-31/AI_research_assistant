@@ -1,5 +1,3 @@
-"""Tools exposed to the research agent."""
-
 from __future__ import annotations
 
 import ast

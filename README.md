@@ -1,90 +1,68 @@
 # AI Research & Task Assistant
 
-A complete Python AI agent that combines LangChain tool calling with a stateful LangGraph workflow. The application uses Google Gemini, a clean command-line interface, local note storage, safe calculation, date/time lookup, and predefined knowledge search.
+## 1. What the Project Does
 
-## Features
+This project is a terminal-based research and task assistant. It accepts user questions, uses Google Gemini to prepare responses, calls tools when a task requires calculation or stored data, and keeps conversation state while the application is running.
 
-- Google Gemini LLM with structured LangChain tool calling
-- LangGraph agent and tool-execution nodes
-- Shared conversation state and per-thread memory
-- Conditional routing based on tool calls
-- Safe AST-based calculator (no arbitrary code execution)
-- UTC date/time tool
-- Predefined knowledge search
-- JSON-based local note storage
-- Human-in-the-loop approval before saving notes
-- Automated tests for tools and graph routing
+The assistant can calculate expressions, report the current UTC date and time, search a predefined local knowledge base, save notes with approval, and retrieve saved notes.
 
-## Technology Stack
+## 2. Technologies Used
 
-- Python 3.12
-- LangChain for Gemini model tool binding
-- LangGraph for stateful workflow orchestration
-- Google Gemini through `langchain-google-genai`
-- Pydantic for tool argument schemas
+- Python
+- Google Gemini through LangChain
+- LangChain for model and tool integration
+- LangGraph for agent workflow and state management
+- Pydantic for tool input schemas
 - python-dotenv for environment configuration
-- Rich for Markdown terminal output
-- pytest for automated testing
+- Rich for terminal Markdown output
+- pytest for automated tests
 
-## Project Structure
+## 3. Project Structure
 
-- `main.py` — interactive command-line interface and approval prompts
-- `agent.py` — Google Gemini model configuration and system instructions
-- `graph.py` — LangGraph state, nodes, routing, memory, and resume handling
-- `tools.py` — calculator, date/time, knowledge, and note tools
-- `config.py` — environment and application settings
-- `requirements.txt` — dependency ranges
-- `.env.example` — environment variable template
-- `tests/` — automated unit and integration tests
-  - `tests/test_agent.py` — live Gemini tool-selection test, opt-in only
-  - `tests/test_graph.py` — routing, memory, and HITL workflow tests
-  - `tests/test_tools.py` — calculator, knowledge, date/time, and notes tests
-  - `tests/test_main.py` — assistant response formatting tests
+- `main.py` - terminal interface and human approval prompts
+- `agent.py` - Gemini model setup and system instructions
+- `graph.py` - LangGraph nodes, routing, memory, and resume handling
+- `tools.py` - calculator, date/time, knowledge, and note tools
+- `config.py` - environment-based settings
+- `tests/` - automated tests for tools, graph behavior, and CLI formatting
+- `data/notes.json` - JSON file for saved notes
+- `requirements.txt` - Python dependencies
+- `.env.example` - environment variable template
 
-## Architecture
+## 4. How It Works
 
-```mermaid
-flowchart LR
-    User[User message] --> Agent[Agent node]
-    Agent -->|tool_calls present| Tools[ToolNode]
-    Agent -->|no tool calls| End[Final response]
-    Tools --> Agent
-```
+1. The terminal accepts a user message.
+2. The LangGraph workflow sends the message and recent conversation state to Gemini.
+3. Gemini returns either a normal response or a tool call.
+4. LangGraph routes tool calls to `ToolNode`.
+5. The tool result is returned to the agent node.
+6. Gemini produces the final response or the graph ends.
 
-The graph uses `AgentState.messages` with LangGraph's `add_messages` reducer. `InMemorySaver` checkpoints state by `thread_id`, so conversation history remains available while the CLI process is running.
+The graph checks some clear requests directly before the normal model call. This provides deterministic tool routing for calculator, date/time, and predefined knowledge questions.
 
-## LangChain and Tool Calling
+## 5. Available Tools
 
-`agent.py` creates `ChatGoogleGenerativeAI` and binds all tools using `model.bind_tools(...)`. LangGraph sends system instructions and conversation messages to the Gemini model. The model emits structured `tool_calls` for supported requests. `ToolNode` validates arguments against Pydantic schemas, executes tools, and returns `ToolMessage` results. The agent node then creates the final response from those results.
+- `calculator` - evaluates a basic arithmetic expression using a Python AST parser.
+- `date_time` - returns the current date and time in UTC.
+- `knowledge_search` - searches the predefined local knowledge base for LangChain, LangGraph, Gemini, RAG, and Python.
+- `save_note` - saves a title and note to `data/notes.json` after human approval.
+- `retrieve_notes` - retrieves all saved notes or filters them by title or content.
 
-## LangGraph Workflow
+Knowledge search uses a predefined local dictionary. It does not use internet search.
 
-1. A `HumanMessage` enters the `agent` node.
-2. Gemini may produce an answer or structured tool calls.
-3. `_route_from_state` routes to `tools` only when `AIMessage.tool_calls` exists.
-4. `ToolNode` runs the selected tool.
-5. Tool results flow back to the agent node.
-6. The loop ends when Gemini returns a normal response.
+## 6. Human-in-the-Loop
 
-Errors are handled at tool and CLI boundaries, and malformed tool inputs are reported instead of crashing the application.
+The `save_note` tool calls LangGraph's `interrupt()` function before writing to disk. The terminal shows the proposed title and content and asks the user to approve or cancel.
 
-The CLI renders assistant responses with readable Markdown and prints tool execution logs for each call:
+An approved request resumes the graph and saves the note. A rejected request cancels the operation and writes no data.
 
-```text
-[Tool] Calling calculator with arguments {'expression': '250 * 4'}
-[Tool] calculator result: 1000
-Assistant: 250 multiplied by 4 is 1000.
-```
+## 7. Conversation Memory
 
-Explicit calculator, date/time, and predefined knowledge requests are routed to their tools deterministically, preventing the model from substituting an answer generated from memory.
+Conversation memory is currently in-memory. LangGraph uses `InMemorySaver` with a thread ID, so messages in the same CLI session can be referenced by later questions.
 
-## Human-in-the-Loop Approval
+Memory is lost when the application process ends. It is not stored in a database or external service.
 
-Saving a note is a sensitive action. The `save_note` tool calls LangGraph's `interrupt(...)` before writing to disk. The graph pauses and exposes an approval payload. The CLI asks the user to approve or cancel. `resume(...)` calls the graph with `Command(resume={"approved": ...})`, allowing or rejecting the write safely.
-
-This uses LangGraph interrupt/resume support rather than a fake approval flag.
-
-## Installation
+## 8. Setup Instructions
 
 Windows PowerShell:
 
@@ -105,50 +83,46 @@ GOOGLE_MODEL=gemini-3.5-flash-lite
 DATA_DIR=data
 ```
 
-Create a key in Google AI Studio and never commit `.env` or expose API keys in source code or logs.
+Do not commit `.env` or place API keys in source code or terminal logs.
 
-## Run
+## 9. How to Run
+
+Start the assistant:
 
 ```powershell
 python main.py
 ```
 
-## Sample Inputs
+Example requests:
 
 - `What is 125 / 5 + 18?`
 - `What is the current date and time?`
 - `Explain LangGraph`
 - `Save a note titled Meeting with Remember to review the proposal`
 - `Show my saved notes`
-- `Retrieve notes about Meeting`
 
-For a save request, the CLI pauses before writing and asks:
+Enter `exit` or `quit` to stop the application.
 
-```text
-[Approval required]
-Approve saving this note?
-Title: Meeting
-Content: Review the proposal
-Approve saving? (yes/no): yes
-```
+## 10. How to Run Tests
 
-## Testing
+Run the complete automated test suite:
 
 ```powershell
 pytest -q
 ```
 
-Tests cover calculator safety, date/time format, knowledge search, note persistence, graph routing, conversation memory, response formatting, and human approval/rejection. The live Gemini test is disabled by default and makes an external API call only when both variables are set:
+The live Gemini test is skipped by default. To enable it:
 
 ```powershell
-$env:GOOGLE_API_KEY="your-key"
+$env:GOOGLE_API_KEY="your-google-gemini-api-key-here"
 $env:RUN_LIVE_GEMINI_TESTS="1"
 pytest -q
 ```
 
-## Configuration and Limits
+## 11. Limitations
 
-- Notes are stored in `data/notes.json` by default.
-- The knowledge search is intentionally predefined and offline.
-- Conversation memory is in-process and lasts as long as the application runs.
-- Calculator support is limited to basic arithmetic and prevents executable expressions.
+- The live Gemini model requires an API key and network access.
+- Conversation memory lasts only while the application process is running.
+- Knowledge search is limited to its predefined local topics.
+- Saved notes are stored as local JSON data and are not synchronized.
+- The calculator supports basic arithmetic and does not execute arbitrary Python code.

@@ -1,5 +1,3 @@
-"""LLM construction and system instructions for the research assistant."""
-
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
 
